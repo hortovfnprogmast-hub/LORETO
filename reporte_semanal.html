@@ -390,14 +390,17 @@
 
         // Poblar el datalist de Proyecto con las obras creadas en "Obra Nueva" (obras_loreto).
         // Se mantiene con onSnapshot para que una obra recién creada aparezca al instante.
+        // Además, se arma un mapa proyecto -> ubicación para autocompletar la dirección al elegir la obra.
+        let obrasUbicacionMap = {};
         function cargarObrasEnDatalist() {
             db.collection("obras_loreto").onSnapshot(snap => {
                 const dl = document.getElementById('sucursales-list');
                 if (!dl) return;
                 const obras = [];
+                obrasUbicacionMap = {};
                 snap.forEach(doc => {
                     const d = doc.data();
-                    if (d.proyecto) obras.push(d.proyecto);
+                    if (d.proyecto) { obras.push(d.proyecto); obrasUbicacionMap[d.proyecto] = d.ubicacion || ''; }
                 });
                 obras.sort((a, b) => a.localeCompare(b));
                 dl.innerHTML = obras.map(p => `<option value="${p}"></option>`).join('');
@@ -405,8 +408,16 @@
         }
 
         document.getElementById('sucursal-input').addEventListener('input', function(e) {
-            const v = e.target.value, c = document.getElementById('sucursal-details');
-            if(v.length > 2) { document.getElementById('suc-dir').innerText = 'Dirección'; document.getElementById('suc-city').innerText = 'Ciudad'; c.style.display = 'grid'; } else { c.style.display = 'none'; }
+            const v = e.target.value.trim(), c = document.getElementById('sucursal-details');
+            // Al elegir un proyecto dado de alta en "Obra Nueva", se trae su ubicación automáticamente.
+            if (obrasUbicacionMap[v] !== undefined) {
+                document.getElementById('ubicacion-input').value = obrasUbicacionMap[v];
+                document.getElementById('suc-dir').innerText = obrasUbicacionMap[v] || '—';
+                document.getElementById('suc-city').innerText = '';
+                c.style.display = 'grid';
+            } else {
+                c.style.display = 'none';
+            }
         });
 
         function cargarMisOrdenes() {
@@ -566,8 +577,8 @@
             document.getElementById('doc_id_actual').value = o.id_doc;
             document.getElementById('folio_rs').value = o.id_ticket || '';
             document.getElementById('sucursal-input').value = o.proyecto || '';
-            document.getElementById('ubicacion-input').value = o.ubicacion || '';
-            document.getElementById('sucursal-input').dispatchEvent(new Event('input'));
+            document.getElementById('sucursal-input').dispatchEvent(new Event('input')); // autocompleta ubicación desde la obra
+            if (o.ubicacion) document.getElementById('ubicacion-input').value = o.ubicacion; // conserva la ubicación guardada en el reporte
             document.getElementById('desc_falla').value = o.desc_avance || '';
             document.getElementById('desc_solucion').value = o.desc_observaciones || '';
             cargarMateriales(o.materiales_tabla);
